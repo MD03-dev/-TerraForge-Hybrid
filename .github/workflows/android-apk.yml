@@ -39,11 +39,13 @@ jobs:
           test -d "$ANDROID_HOME_PATH/build-tools"
           test -d "$ANDROID_HOME_PATH/platforms"
 
-          cat > "$HOME/.config/godot/editor_settings-4.3.tres" <<'SETTINGS'
-[gd_resource type="EditorSettings" format=3]
-
-[resource]
-SETTINGS
+          printf '%s\n' \
+            '[gd_resource type="EditorSettings" format=3]' \
+            '' \
+            '[resource]' \
+            "export/android/java_sdk_path = \"$JAVA_HOME_PATH\"" \
+            "export/android/android_sdk_path = \"$ANDROID_HOME_PATH\"" \
+            > "$HOME/.config/godot/editor_settings-4.3.tres"
           cat "$HOME/.config/godot/editor_settings-4.3.tres"
           java -version
           ls -la "$ANDROID_HOME_PATH/build-tools"
