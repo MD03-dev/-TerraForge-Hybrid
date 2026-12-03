@@ -445,7 +445,7 @@ func _rebuild_chunk(key: Vector2i) -> void:
             var y := key.y * CHUNK_TILES + local_y
             if x >= sim.map_w or y >= sim.map_h:
                 continue
-            var idx := y * sim.map_w + x
+            var idx: int = y * int(sim.map_w) + x
             var tile_id := clampi(sim.tiles[idx], 0, SimScript.TILE_COUNT - 1)
             var src := Rect2i((tile_id % 8) * 32, int(tile_id / 8) * 32, 32, 32)
             var dst := Vector2i(local_x * CELL, local_y * CELL)
@@ -645,8 +645,8 @@ func _erase_near(x: int, y: int) -> void:
 func _update_minimap() -> void:
     if not is_instance_valid(minimap):
         return
-    var w := sim.map_w
-    var h := sim.map_h
+    var w: int = int(sim.map_w)
+    var h: int = int(sim.map_h)
     minimap_image = Image.create(w, h, false, Image.FORMAT_RGBA8)
     var colors := [Color(0.28,0.56,0.31),Color(0.42,0.64,0.34),Color(0.20,0.40,0.25),Color(0.20,0.55,0.67),Color(0.09,0.30,0.51),Color(0.72,0.61,0.38),Color(0.49,0.51,0.52),Color(0.79,0.86,0.86),Color(0.79,0.30,0.12),Color(0.31,0.46,0.35),Color(0.49,0.69,0.35),Color(0.28,0.29,0.38),Color(0.71,0.65,0.47),Color(0.60,0.48,0.25),Color(0.26,0.22,0.19),Color(0.22,0.55,0.60)]
     for y in range(h):
@@ -678,8 +678,8 @@ func _move_camera_from_minimap(local_point: Vector2) -> void:
 func _refresh_status() -> void:
     if not is_instance_valid(status_label):
         return
-    var season := SimScript.SEASONS[sim.season_index]
-    var living := sim.units.size()
+    var season: String = str(SimScript.SEASONS[int(sim.season_index)])
+    var living: int = sim.units.size()
     var run_state := "PAUSED" if paused else "%sx" % str(simulation_speed)
     status_label.text = "%s  ·  Day %d  ·  %s  ·  %s  ·  Life %d  ·  %s" % [sim.world_name, sim.day, season, sim.weather, living, run_state]
     if is_instance_valid(notice_label):
@@ -823,7 +823,7 @@ func _draw_settlements(left: int, top: int, right: int, bottom: int) -> void:
         if x < left - 2 or x > right + 2 or y < top - 2 or y > bottom + 2:
             continue
         var idx := sim._faction_index(int(settlement.team))
-        var tint := Color.WHITE if idx < 0 else sim.factions[idx].color
+        var tint: Color = Color.WHITE if idx < 0 else sim.factions[idx].color
         var level := int(settlement.level)
         draw_circle(Vector2(x * CELL + 16, y * CELL + 23), 19.0 + level * 3.0, Color(tint.r, tint.g, tint.b, 0.14))
         draw_rect(Rect2(x * CELL + 7, y * CELL + 5, 18, 18), Color(0.24, 0.25, 0.22), true)
@@ -854,7 +854,7 @@ func _draw_effects(left: int, top: int, right: int, bottom: int) -> void:
     var phase := int(Time.get_ticks_msec() / 140) % 4
     for idx in sim.active_fire.keys():
         var cell_index := int(idx)
-        var x := cell_index % sim.map_w
+        var x: int = cell_index % int(sim.map_w)
         var y := int(cell_index / sim.map_w)
         if x < left - 1 or x > right + 1 or y < top - 1 or y > bottom + 1:
             continue
