@@ -42,6 +42,10 @@ jobs:
 
       - name: Export Android APK
         shell: bash
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /root/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           set -euxo pipefail
           godot --headless --verbose --path . --export-debug "Android" build/TerraForge-Hybrid-debug.apk
