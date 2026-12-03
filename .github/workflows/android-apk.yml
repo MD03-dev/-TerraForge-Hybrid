@@ -1,4 +1,4 @@
-name: Android APK Build
+name: TerraForge Hybrid - Android APK
 
 on:
   push:
@@ -8,92 +8,140 @@ on:
 permissions:
   contents: read
 
-env:
-  GODOT_VERSION: "4.3"
-
 jobs:
   android:
-    name: Godot 4.3 Android ARM64
+    name: Build Android ARM64 APK
     runs-on: ubuntu-24.04
-    container:
-      image: barichello/godot-ci:4.3
+    timeout-minutes: 35
+
+    env:
+      GODOT_VERSION: "4.3"
+      ANDROID_HOME: ${{ runner.temp }}/android-sdk
+      GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ runner.temp }}/debug.keystore
+      GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+      GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
 
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Setup Godot
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
         shell: bash
         run: |
           set -euxo pipefail
-          mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config"
-          cp -a /root/.config/godot "$HOME/.config/godot"
-          cp -a "/root/.local/share/godot/export_templates/${GODOT_VERSION}.stable" "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          sdkmanager --sdk_root="$ANDROID_HOME" \
+            "platform-tools" \
+            "platforms;android-33" \
+            "platforms;android-34" \
+            "build-tools;33.0.2" \
+            "build-tools;34.0.0" \
+            "cmdline-tools;latest"
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses || true
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -x "$ANDROID_HOME/build-tools/34.0.0/aapt"
+          test -d "$ANDROID_HOME/platforms/android-34"
 
-          JAVA_BIN="$(readlink -f "$(command -v java)")"
-          JAVA_HOME_PATH="$(dirname "$(dirname "$JAVA_BIN")")"
-          ANDROID_HOME_PATH="${ANDROID_HOME:-/usr/lib/android-sdk}"
+      - name: Install Godot 4.3 and export templates
+        shell: bash
+        run: |
+          set -euxo pipefail
 
-          test -x "$JAVA_HOME_PATH/bin/java"
-          test -x "$ANDROID_HOME_PATH/platform-tools/adb"
-          test -d "$ANDROID_HOME_PATH/build-tools"
-          test -d "$ANDROID_HOME_PATH/platforms"
+          mkdir -p "$RUNNER_TEMP/godot" \
+            "$HOME/.local/share/godot/export_templates/4.3.stable"
 
-          printf '%s\n' \
-            '[gd_resource type="EditorSettings" format=3]' \
-            '' \
-            '[resource]' \
-            "export/android/java_sdk_path = \"$JAVA_HOME_PATH\"" \
-            "export/android/android_sdk_path = \"$ANDROID_HOME_PATH\"" \
-            > "$HOME/.config/godot/editor_settings-4.3.tres"
-          cat "$HOME/.config/godot/editor_settings-4.3.tres"
+          curl -fL \
+            "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip" \
+            -o "$RUNNER_TEMP/godot.zip"
+
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          GODOT_BIN="$(find "$RUNNER_TEMP/godot" -type f -name 'Godot_v4.3-stable_linux.x86_64' | head -n 1)"
+          test -n "$GODOT_BIN"
+          sudo install -m 0755 "$GODOT_BIN" /usr/local/bin/godot
+
+          curl -fL \
+            "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz" \
+            -o "$RUNNER_TEMP/templates.tpz"
+
+          mkdir -p "$RUNNER_TEMP/templates"
+          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/templates"
+          test -d "$RUNNER_TEMP/templates/templates"
+          cp -a "$RUNNER_TEMP/templates/templates/." \
+            "$HOME/.local/share/godot/export_templates/4.3.stable/"
+
+          godot --version
+          test -f "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
+
+      - name: Configure Godot Android paths
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.3.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          EOF
           java -version
-          ls -la "$ANDROID_HOME_PATH/build-tools"
-          ls -la "$ANDROID_HOME_PATH/platforms"
+          ls -la "$ANDROID_HOME/build-tools"
+          ls -la "$ANDROID_HOME/platforms"
 
-      - name: Import and validate project
+      - name: Validate project
         shell: bash
         run: |
           set -euxo pipefail
           test -f project.godot
           test -f scenes/main.tscn
-          godot --version
-          godot --headless --editor --path . --quit 2>&1 | tee godot-import.log
-          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" godot-import.log; then
-            echo "Godot script validation failed"
+          test -f export_presets.cfg
+          godot --headless --editor --path . --quit 2>&1 | tee import.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" import.log; then
+            echo "Project validation failed"
             exit 1
           fi
-          mkdir -p build
 
-      - name: Create debug keystore
+      - name: Create debug signing key
         shell: bash
         run: |
           set -euxo pipefail
-          mkdir -p "$HOME/.android"
           keytool -genkeypair -v \
-            -keystore "$HOME/.android/debug.keystore" \
+            -keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" \
             -storepass android \
             -alias androiddebugkey \
             -keypass android \
-            -keyalg RSA -keysize 2048 -validity 10000 \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-      - name: Export Android APK
+      - name: Export ARM64 APK
         shell: bash
-        env:
-          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /github/home/.android/debug.keystore
-          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
-          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           set -euxo pipefail
-          godot --headless --verbose --path . --export-debug "Android" build/TerraForge-Hybrid-debug.apk
+          mkdir -p build
+          godot --headless --verbose --path . \
+            --export-debug "Android" \
+            build/TerraForge-Hybrid-debug.apk
+
           test -s build/TerraForge-Hybrid-debug.apk
+          unzip -t build/TerraForge-Hybrid-debug.apk
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" \
+            dump badging build/TerraForge-Hybrid-debug.apk | head -20
           ls -lh build/TerraForge-Hybrid-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: TerraForge-Hybrid-Android-debug
+          name: TerraForge-Hybrid-Android-ARM64-APK
           path: build/TerraForge-Hybrid-debug.apk
           if-no-files-found: error
           retention-days: 14
