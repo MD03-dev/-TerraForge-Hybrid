@@ -30,6 +30,28 @@ jobs:
           cp -a /root/.config/godot "$HOME/.config/godot"
           cp -a "/root/.local/share/godot/export_templates/${GODOT_VERSION}.stable" "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
 
+          JAVA_BIN="$(readlink -f "$(command -v java)")"
+          JAVA_HOME_PATH="$(dirname "$(dirname "$JAVA_BIN")")"
+          ANDROID_HOME_PATH="${ANDROID_HOME:-/usr/lib/android-sdk}"
+
+          test -x "$JAVA_HOME_PATH/bin/java"
+          test -x "$ANDROID_HOME_PATH/platform-tools/adb"
+          test -d "$ANDROID_HOME_PATH/build-tools"
+          test -d "$ANDROID_HOME_PATH/platforms"
+
+          cat > "$HOME/.config/godot/editor_settings-4.3.tres" <<SETTINGS
+[gd_resource type="EditorSettings" format=3]
+
+[resource]
+export/android/java_sdk_path = "$JAVA_HOME_PATH"
+export/android/android_sdk_path = "$ANDROID_HOME_PATH"
+SETTINGS
+
+          cat "$HOME/.config/godot/editor_settings-4.3.tres"
+          java -version
+          ls -la "$ANDROID_HOME_PATH/build-tools"
+          ls -la "$ANDROID_HOME_PATH/platforms"
+
       - name: Import and validate project
         shell: bash
         run: |
