@@ -35,14 +35,24 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          sdkmanager --sdk_root="$ANDROID_HOME" \\
-            "platform-tools" \\
-            "platforms;android-34" \\
-            "build-tools;34.0.0" \\
-            "cmdline-tools;latest" \\
-            "cmake;3.10.2.4988404" \\
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o "$RUNNER_TEMP/android-tools.zip"
+          mkdir -p "$RUNNER_TEMP/android-tools"
+          unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$RUNNER_TEMP/android-tools"
+          mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
+          cp -a "$RUNNER_TEMP/android-tools/cmdline-tools/." "$ANDROID_HOME/cmdline-tools/latest/"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          packages=(
+            "platform-tools"
+            "platforms;android-34"
+            "build-tools;34.0.0"
+            "cmake;3.10.2.4988404"
             "ndk;23.2.8568313"
+          )
+          sdkmanager --sdk_root="$ANDROID_HOME" "${packages[@]}"
           yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses || true
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$ANDROID_HOME/platform-tools/adb"
           test -x "$ANDROID_HOME/build-tools/34.0.0/aapt"
           test -d "$ANDROID_HOME/platforms/android-34"
