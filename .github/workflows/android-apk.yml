@@ -31,6 +31,7 @@ jobs:
           cp -a "/root/.local/share/godot/export_templates/${GODOT_VERSION}.stable" "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
 
       - name: Import and validate project
+        shell: bash
         run: |
           set -euxo pipefail
           test -f project.godot
@@ -40,6 +41,7 @@ jobs:
           mkdir -p build
 
       - name: Export Android APK
+        shell: bash
         run: |
           set -euxo pipefail
           godot --headless --verbose --path . --export-debug "Android" build/TerraForge-Hybrid-debug.apk
