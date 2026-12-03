@@ -471,7 +471,7 @@ func tick() -> void:
     _update_particles(0.42)
 
 func _season_change() -> void:
-    var season := SEASONS[season_index]
+    var season: String = str(SEASONS[season_index])
     if season == "Winter":
         for idx in range(tiles.size()):
             if tiles[idx] == TILE_GRASS or tiles[idx] == TILE_FLOWER or tiles[idx] == TILE_FERTILE:
@@ -582,7 +582,7 @@ func _find_adjacent_enemy(unit_index: int, x: int, y: int, team: int, buckets: D
                 for candidate in buckets[p]:
                     if candidate != unit_index and candidate >= 0 and candidate < units.size():
                         var candidate_unit: Dictionary = units[candidate]
-                        var in_range := abs(int(candidate_unit.x) - x) <= 1 and abs(int(candidate_unit.y) - y) <= 1
+                        var in_range: bool = abs(int(candidate_unit.x) - x) <= 1 and abs(int(candidate_unit.y) - y) <= 1
                         var other_team := int(candidate_unit.team)
                         if in_range and int(candidate_unit.hp) > 0 and other_team > 0 and other_team != team and is_at_war(team, other_team):
                             candidates.append(candidate)
@@ -620,7 +620,7 @@ func _nearest_hostile_settlement(team: int, x: int, y: int) -> Vector2i:
         var other_team := int(settlement.team)
         if other_team == team or not is_at_war(team, other_team):
             continue
-        var distance := abs(int(settlement.x) - x) + abs(int(settlement.y) - y)
+        var distance: int = abs(int(settlement.x) - x) + abs(int(settlement.y) - y)
         if distance < best_distance:
             best_distance = distance
             best = Vector2i(int(settlement.x), int(settlement.y))
@@ -632,7 +632,7 @@ func _feed_or_starve_unit(unit: Dictionary, x: int, y: int) -> void:
     for settlement in settlements:
         if int(settlement.team) != int(unit.team):
             continue
-        var distance := abs(int(settlement.x) - x) + abs(int(settlement.y) - y)
+        var distance: int = abs(int(settlement.x) - x) + abs(int(settlement.y) - y)
         if distance < best_distance:
             best_distance = distance
             nearest = settlement
