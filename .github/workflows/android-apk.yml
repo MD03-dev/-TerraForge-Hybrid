@@ -8,36 +8,43 @@ on:
 permissions:
   contents: read
 
+env:
+  GODOT_VERSION: "4.3"
+
 jobs:
   android:
     name: Godot 4.3 Android ARM64
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     container:
-      image: barichello/godot-ci:4.3.0
+      image: barichello/godot-ci:4.3
 
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Verify project
+      - name: Setup Godot
+        shell: bash
         run: |
+          set -euxo pipefail
+          mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config"
+          cp -a /root/.config/godot "$HOME/.config/godot"
+          cp -a "/root/.local/share/godot/export_templates/${GODOT_VERSION}.stable" "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+
+      - name: Import and validate project
+        run: |
+          set -euxo pipefail
           test -f project.godot
           test -f scenes/main.tscn
-          mkdir -p build
-
-      - name: Import project
-        run: |
           godot --version
           godot --headless --editor --path . --quit
+          mkdir -p build
 
       - name: Export Android APK
-        env:
-          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /root/debug.keystore
-          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
-          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
-          godot --headless --path . --export-debug "Android" build/TerraForge-Hybrid-debug.apk
+          set -euxo pipefail
+          godot --headless --verbose --path . --export-debug "Android" build/TerraForge-Hybrid-debug.apk
           test -s build/TerraForge-Hybrid-debug.apk
+          ls -lh build/TerraForge-Hybrid-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
