@@ -16,7 +16,7 @@ jobs:
 
     env:
       GODOT_VERSION: "4.3"
-      ANDROID_HOME: ${{ github.workspace }}/.ci/android-sdk
+      ANDROID_HOME: /usr/local/lib/android/sdk
       GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/.ci/debug.keystore
       GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
       GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
@@ -31,9 +31,6 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android SDK components
         shell: bash
         run: |
@@ -44,7 +41,6 @@ jobs:
             "platforms;android-34" \
             "build-tools;33.0.2" \
             "build-tools;34.0.0" \
-            "cmdline-tools;latest"
           yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses || true
           test -x "$ANDROID_HOME/platform-tools/adb"
           test -x "$ANDROID_HOME/build-tools/34.0.0/aapt"
